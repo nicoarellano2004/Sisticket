@@ -173,6 +173,68 @@
 </div>
 
 {% for ticket in tickets %}
+<div class="modal fade" id="verTicketModal{{ ticket.idticket }}" tabindex="-1" aria-labelledby="verTicketModalLabel{{ ticket.idticket }}" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header">
+                <div class="d-flex align-items-center gap-3">
+                    <div>
+                        <h5 class="modal-title" id="verTicketModalLabel{{ ticket.idticket }}">Detalle del ticket</h5>
+                        <small class="text-secondary">#TK-{{ ticket.idticket }}</small>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="mb-3">
+                    <label class="fw-bold text-muted small d-block">Título</label>
+                    <span>{{ ticket.titulo }}</span>
+                </div>
+                <div class="mb-3">
+                    <label class="fw-bold text-muted small d-block">Descripción</label>
+                    <p class="mb-0 text-break">{{ ticket.descripcion }}</p>
+                </div>
+                <div class="row">
+                    <div class="col-auto">
+                        <label class="fw-bold text-muted small d-block">Prioridad</label>
+                        {% if ticket.prioridad == 'Urgente' %}
+                        <span class="badge bg-danger">Urgente</span>
+                        {% elif ticket.prioridad == 'Alta' %}
+                        <span class="badge bg-warning">Alta</span>
+                        {% elif ticket.prioridad == 'Media' %}
+                        <span class="badge bg-info">Media</span>
+                        {% else %}
+                        <span class="badge bg-success">Baja</span>
+                        {% endif %}
+                    </div>
+                    <div class="col-auto">
+                        <label class="fw-bold text-muted small d-block">Estado</label>
+                        {% if ticket.estado == 'Abierto' %}
+                        <span class="badge bg-success">{{ ticket.estado }}</span>
+                        {% elif ticket.estado == 'En proceso' %}
+                        <span class="badge bg-warning">{{ ticket.estado }}</span>
+                        {% else %}
+                        <span class="badge bg-danger">{{ ticket.estado }}</span>
+                        {% endif %}
+                    </div>
+                    <div class="col-3 mb-1">
+                        <label class="fw-bold text-muted small d-block">Creado por</label>
+                        <span class="small">{{ ticket.usuario.get_full_name|default:ticket.usuario.username }}</span>
+                    </div>
+                    <div class="col-3 md-3">
+                        <label class="fw-bold text-muted small d-block">Fecha de Creacion</label>
+                        <span class="small">{{ ticket.fechacreacion|date:"d/m/Y H:i" }}</span>
+                    </div>
+                    <div class="col-3">
+                        <label class="fw-bold text-muted small d-block">Fecha de Cierre</label>
+                        <span class="small">{{ ticket.fechacierre|date:"d/m/Y H:i" }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <div class="modal fade" id="editarTicketModal{{ ticket.idticket }}" tabindex="-1" aria-labelledby="editarTicketModalLabel{{ ticket.idticket }}" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">

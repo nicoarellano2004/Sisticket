@@ -23,11 +23,13 @@
                 <th>Apellidos</th>
                 <th>Nombre de Usuario</th>
                 <th>Correo Electrónico</th>
+                <th>Estado</th>
                 <th>RUT</th>
                 <th>Teléfono</th>
                 <th>Dirección</th>
                 <th>Rol</th>
                 <th>Fecha de Registro</th>
+                <th>Acciones</th>
             </tr>
         </thead>
         <tbody>
@@ -45,6 +47,13 @@
                 <td>{{ usuario.last_name }}</td>
                 <td>{{ usuario.username }}</td>
                 <td>{{ usuario.email }}</td>
+                <td>
+                    {% if usuario.is_active %}
+                        <span class="badge bg-success">Activo</span>
+                    {% else %}
+                        <span class="badge bg-danger">Inactivo</span>
+                    {% endif %}
+                </td>
                 <td>{{ usuario.rut }}</td>
                 <td>{{ usuario.telefono }}</td>
                 <td>{{ usuario.direccion }}</td>
@@ -56,6 +65,23 @@
                     {% endfor %}
                 </td>
                 <td>{{ usuario.date_joined }}</td>
+                <td>
+                    <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#editarUsuarioModal{{ usuario.id }}">
+                        Editar
+                    </button>
+                    <form id="form-estado-{{ usuario.pk }}" action="{% url 'cambiar_estado_usuario' usuario.pk %}" method="POST" style="display:none;">
+                        {% csrf_token %}
+                    </form>
+                    <button type="button" 
+                            onclick="if(confirm('¿Estás seguro de cambiar el estado de este usuario?')) document.getElementById('form-estado-{{ usuario.pk }}').submit();"
+                            class="btn btn-sm {% if usuario.is_active %}btn-outline-danger{% else %}btn-outline-success{% endif %}">
+                        {% if usuario.is_active %}
+                            Desactivar
+                        {% else %}
+                            Activar
+                        {% endif %}
+                    </button>
+                </td>
             </tr>
             {% endfor %}
         </tbody>
@@ -168,6 +194,83 @@
         </div>
     </div>
 </div>
+
+{% for usuario in usuarios %}
+<!-- Modal para editar usuario --> 
+<div class="modal fade" id="editarUsuarioModal{{ usuario.id }}" tabindex="-1" aria-labelledby="editarUsuarioModalLabel{{ usuario.id }}" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="editarUsuarioModalLabel{{ usuario.id }}">Editar Usuario</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="post" action="{% url 'listar_usuarios' %}" enctype="multipart/form-data" class="needs-validation" novalidate>
+                {% csrf_token %}
+                <input type="hidden" name="usuario_id" value="{{ usuario.id }}">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="id_first_name_{{ usuario.id }}" class="form-label">Nombres</label>
+                        <input type="text" id="id_first_name_{{ usuario.id }}" name="first_name" class="form-control" value="{{ usuario.first_name }}" required minlength="2" maxlength="100">
+                        <div class="invalid-feedback">Ingrese nombres</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="id_last_name_{{ usuario.id }}" class="form-label">Apellidos</label>
+                        <input type="text" id="id_last_name_{{ usuario.id }}" name="last_name" class="form-control" value="{{ usuario.last_name }}" required minlength="2" maxlength="100">
+                        <div class="invalid-feedback">Ingrese apellidos</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="id_email_{{ usuario.id }}" class="form-label">Correo Electrónico</label>
+                        <input type="email" id="id_email_{{ usuario.id }}" name="email" class="form-control" value="{{ usuario.email }}" required>
+                        <div class="invalid-feedback">Ingrese un correo electrónico válido</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="id_username_{{ usuario.id }}" class="form-label">Nombre de Usuario</label>
+                        <input type="text" id="id_username_{{ usuario.id }}" name="username" class="form-control" value="{{ usuario.username }}" required>
+                        <div class="invalid-feedback">Ingrese un nombre de usuario</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="id_rut_{{ usuario.id }}" class="form-label">RUT</label>
+                        <input type="text" id="id_rut_{{ usuario.id }}" name="rut" class="form-control" value="{{ usuario.rut }}" required pattern="^\d{7,8}-[0-9kK]$" maxlength="10">
+                        <div class="invalid-feedback">Ingrese un RUT válido</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="id_telefono_{{ usuario.id }}" class="form-label">Teléfono</label>
+                        <input type="text" id="id_telefono_{{ usuario.id }}" name="telefono" class="form-control" value="{{ usuario.telefono }}" required pattern="^\+?\d{7,15}$">
+                        <div class="invalid-feedback">Ingrese un número de teléfono válido</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="id_direccion_{{ usuario.id }}" class="form-label">Dirección</label>
+                        <input type="text" id="id_direccion_{{ usuario.id }}" name="direccion" class="form-control" value="{{ usuario.direccion }}" required>
+                        <div class="invalid-feedback">Ingrese una dirección válida</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="id_img_{{ usuario.id }}" class="form-label">Imagen</label>
+                        <input type="file" id="id_img_{{ usuario.id }}" name="img" class="form-control">
+                        {% if usuario.img %}
+                            <img src="{{ usuario.img.url }}" alt="Imagen de {{ usuario.first_name }}" class="img-fluid mt-2" style="max-width: 100px;">
+                        {% else %}
+                            <p class="card-text mt-2">No hay imagen disponible.</p>
+                        {% endif %}
+                    </div>
+                    <div class="mb-3">
+                        <label for="id_rol_{{ usuario.id }}" class="form-label">Rol</label>
+                        <select id="id_rol_{{ usuario.id }}" name="rol" class="form-select" required>
+                            {% for group in grupos %}
+                                <option value="{{ group.id }}" {% if group in usuario.groups.all %}selected{% endif %}>{{ group.name }}</option>
+                            {% endfor %}
+                        </select>
+                        <div class="invalid-feedback">Seleccione un rol</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+                    <button type="submit" class="btn btn-primary">Guardar cambios</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endfor %}
 
 <script>
     (() => {

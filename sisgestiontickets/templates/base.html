@@ -27,9 +27,11 @@
                     <li class="nav-item">
                         <a class="nav-link" href="#">Reportes</a>
                     </li>
+                    {% if perms.mantenciones.view_mantencion %}
                     <li class="nav-item">
                         <a class="nav-link" href="{% url 'listar_mantenciones' %}">Mantenciones</a>
                     </li>
+                    {% endif %}
                     {% if perms.usuarios.view_usuario %}
                     <li class="nav-item">
                         <a class="nav-link" href="{% url 'listar_usuarios' %}">Usuarios</a>

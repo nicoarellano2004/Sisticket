@@ -19,10 +19,13 @@
                         <tr>
                             <th>Código</th>
                             <th>Ticket</th>
+                            <th>Título</th>
                             <th>Descripción</th>
+                            <th>Prioridad</th>
                             <th>Estado</th>
                             <th>Inicio</th>
                             <th>Termino</th>
+                            <th>Creado por</th>
                             <th>Observaciones</th>
                             <th class="text-end">Acciones</th>
                         </tr>
@@ -38,20 +41,42 @@
                                     <span class="text-muted">Sin ticket</span>
                                 {% endif %}
                             </td>
+                            <td>{{ mantencion.titulo }}</td>
                             <td>{{ mantencion.descripcion|truncatechars:70 }}</td>
                             <td>
-                                {% if mantencion.estado == 'Pendiente' %}
-                                    <span class="badge bg-primary">Pendiente</span>
-                                {% elif mantencion.estado == 'En Proceso' %}
-                                    <span class="badge bg-secondary">En Proceso</span>
+                                {% if mantencion.prioridad == 'Urgente' %}
+                                    <span class="badge bg-danger">Urgente</span>
+                                {% elif mantencion.prioridad == 'Alta' %}
+                                    <span class="badge bg-warning">Alta</span>
+                                {% elif mantencion.prioridad == 'Media' %}
+                                    <span class="badge bg-info">Media</span>
                                 {% else %}
-                                    <span class="badge bg-success">Finalizado</span>
+                                    <span class="badge bg-success">Baja</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if mantencion.estado == 'Abierto' %}
+                                    <span class="badge bg-success">Abierto</span>
+                                {% elif mantencion.estado == 'En proceso' %}
+                                    <span class="badge bg-warning">En proceso</span>
+                                {% else %}
+                                    <span class="badge bg-danger">Cerrado</span>
                                 {% endif %}
                             </td>
                             <td>{{ mantencion.fechainicio|date:"d/m/Y H:i" }}</td>
                             <td>{{ mantencion.fechatermino|date:"d/m/Y H:i" }}</td>
+                            <td>
+                                {% if mantencion.usuario %}
+                                    {{ mantencion.usuario.get_full_name|default:mantencion.usuario.username }}
+                                {% else %}
+                                    <span class="text-muted">-</span>
+                                {% endif %}
+                            </td>
                             <td>{{ mantencion.observaciones|default:"-" }}</td>
                             <td class="text-end">
+                                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#verMantencionModal{{ mantencion.idmantencion }}">
+                                    Ver
+                                </button>
                                 <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editarMantencionModal{{ mantencion.idmantencion }}">
                                     Editar
                                 </button>
@@ -89,16 +114,26 @@
                         <div class="invalid-feedback">Seleccione un ticket válido.</div>
                     </div>
                     <div class="mb-3">
+                        <label for="id_titulo" class="form-label">Título</label>
+                        {{ form.titulo }}
+                        <div class="invalid-feedback">Ingresa un título válido con al menos 3 caracteres.</div>
+                        <div class="form-text">Describe brevemente el problema.</div>
+                    </div>
+                    <div class="mb-3">
                         <label for="id_descripcion" class="form-label">Descripción</label>
                         {{ form.descripcion }}
                         <div class="invalid-feedback">La descripción debe tener al menos 10 caracteres.</div>
                         <div class="form-text">Describe brevemente la mantención.</div>
                     </div>
                     <div class="mb-3">
-                        <label for="id_estado" class="form-label">Estado</label>
-                        {{ form.estado }}
-                        <div class="invalid-feedback">Seleccione un estado válido.</div>
-                        <div class="form-text">Indica el estado actual de la mantención.</div>
+                        <label for="id_prioridad" class="form-label">Prioridad</label>
+                        {{ form.prioridad }}
+                        <div class="invalid-feedback">Selecciona una prioridad.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="id_fechainicio" class="form-label">Fecha de Inicio</label>
+                        {{ form.fechainicio }}
+                        <div class="invalid-feedback">Ingrese una fecha de inicio válida.</div>
                     </div>
                     <div class="mb-3">
                         <label for="id_fechatermino" class="form-label">Fecha de Término</label>
@@ -120,6 +155,148 @@
         </div>
     </div>
 </div>
+
+{% for mantencion in mantenciones %}
+<div class="modal fade" id="verMantencionModal{{ mantencion.idmantencion }}" tabindex="-1" aria-labelledby="verMantencionModalLabel{{ mantencion.idmantencion }}" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header">
+                <div class="d-flex align-items-center gap-3">
+                    <div>
+                        <h5 class="modal-title" id="verMantencionModalLabel{{ mantencion.idmantencion }}">Detalle de mantencion</h5>
+                        <small class="text-secondary">#MT-{{ mantencion.idmantencion }}</small>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="mb-3">
+                    <label class="fw-bold text-muted small d-block">Ticket</label>
+                    {% if mantencion.idticket %}
+                    <p class="mb-0 text-break">TK-{{ mantencion.idticket.idticket }}</p>
+                    {% else %}
+                    <p class="mb-0 text-break">Sin ticket</p>
+                    {% endif %}
+                </div>
+                <div class="mb-3">
+                    <label class="fw-bold text-muted small d-block">Título</label>
+                    <span>{{ mantencion.titulo }}</span>
+                </div>
+                <div class="mb-3">
+                    <label class="fw-bold text-muted small d-block">Descripción</label>
+                    <p class="mb-0 text-break">{{ mantencion.descripcion }}</p>
+                </div>
+                <div class="row">
+                    <div class="col-auto">
+                        <label class="fw-bold text-muted small d-block">Prioridad</label>
+                        {% if mantencion.prioridad == 'Urgente' %}
+                        <span class="badge bg-danger">Urgente</span>
+                        {% elif mantencion.prioridad == 'Alta' %}
+                        <span class="badge bg-warning">Alta</span>
+                        {% elif mantencion.prioridad == 'Media' %}
+                        <span class="badge bg-info">Media</span>
+                        {% else %}
+                        <span class="badge bg-success">Baja</span>
+                        {% endif %}
+                    </div>
+                    <div class="col-auto">
+                        <label class="fw-bold text-muted small d-block">Estado</label>
+                        {% if mantencion.estado == 'Abierto' %}
+                        <span class="badge bg-success">{{ mantencion.estado }}</span>
+                        {% elif mantencion.estado == 'En proceso' %}
+                        <span class="badge bg-warning">{{ mantencion.estado }}</span>
+                        {% else %}
+                        <span class="badge bg-danger">{{ mantencion.estado }}</span>
+                        {% endif %}
+                    </div>
+                    <div class="col-3 md-3">
+                        <label class="fw-bold text-muted small d-block">Fecha de Inicio</label>
+                        <span class="small">{{ mantencion.fechainicio|date:"d/m/Y H:i" }}</span>
+                    </div>
+                    <div class="col-3">
+                        <label class="fw-bold text-muted small d-block">Fecha de Termino</label>
+                        <span class="small">{{ mantencion.fechatermino|date:"d/m/Y H:i" }}</span>
+                    </div>
+                    <div class="col-3 mb-1">
+                        <label class="fw-bold text-muted small d-block">Creado por</label>
+                        <span class="small">{{ mantencion.usuario.get_full_name|default:mantencion.usuario.username }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="editarMantencionModal{{ mantencion.idmantencion }}" tabindex="-1" aria-labelledby="editarMantencionModalLabel{{ mantencion.idmantencion }}" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <form method="post" action="{% url 'editar_mantencion' mantencion.idmantencion %}" class="needs-validation" novalidate>
+                {% csrf_token %}
+                <div class="modal-header">
+                    <div class="d-flex align-items-center gap-3">
+                        <div>
+                            <h5 class="modal-title" id="editarMantencionModalLabel{{ mantencion.idmantencion }}">Editar Mantencion</h5>
+                            <small class="text-secondary">#MT-{{ mantencion.idmantencion }}</small>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+
+                <div class="modal-body p-4">
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label for="titulo_{{ mantencion.idmantencion }}" class="form-label fw-semibold">Título</label>
+                            <input type="text" class="form-control" id="titulo_{{ mantencion.idmantencion }}" name="titulo" value="{{ mantencion.titulo }}" required minlength="3">
+                            <div class="invalid-feedback">Ingresa un título válido con al menos 3 caracteres.</div>
+                        </div>
+
+                        <div class="col-12">
+                            <label for="descripcion_{{ mantencion.idmantencion }}" class="form-label fw-semibold">Descripción</label>
+                            <textarea class="form-control" id="descripcion_{{ mantencion.idmantencion }}" name="descripcion" rows="4" required minlength="10">{{ mantencion.descripcion }}</textarea>
+                            <div class="invalid-feedback">La descripción debe tener al menos 10 caracteres.</div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label for="prioridad_{{ mantencion.idmantencion }}" class="form-label fw-semibold">Prioridad</label>
+                            <select class="form-select" id="prioridad_{{ mantencion.idmantencion }}" name="prioridad" required>
+                                <option value="">Seleccione prioridad</option>
+                                <option value="Baja" {% if mantencion.prioridad == 'Baja' %}selected{% endif %}>Baja</option>
+                                <option value="Media" {% if mantencion.prioridad == 'Media' %}selected{% endif %}>Media</option>
+                                <option value="Alta" {% if mantencion.prioridad == 'Alta' %}selected{% endif %}>Alta</option>
+                                <option value="Urgente" {% if mantencion.prioridad == 'Urgente' %}selected{% endif %}>Urgente</option>
+                            </select>
+                            <div class="invalid-feedback">Selecciona una prioridad.</div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label for="fechainicio_{{ mantencion.idmantencion }}" class="form-label fw-semibold">Fecha de Inicio</label>
+                            <input type="datetime-local" class="form-control" id="fechainicio_{{ mantencion.idmantencion }}" name="fechainicio" value="{% if mantencion.fechainicio %}{{ mantencion.fechainicio|date:'Y-m-d H:i' }}{% endif %}">
+                        </div>
+
+                        <div class="col-md-4">
+                            <label for="fechatermino_{{ mantencion.idmantencion }}" class="form-label fw-semibold">Fecha de termino</label>
+                            <input type="datetime-local" class="form-control" id="fechatermino_{{ mantencion.idmantencion }}" name="fechatermino" value="{% if mantencion.fechatermino %}{{ mantencion.fechatermino|date:'Y-m-d H:i' }}{% endif %}">
+                        </div>
+
+                        <div class="col-12">
+                            <label for="observaciones_{{ mantencion.idmantencion }}" class="form-label fw-semibold">Observaciones</label>
+                            <textarea class="form-control" id="observaciones_{{ mantencion.idmantencion }}" name="observaciones" rows="4">{{ mantencion.observaciones }}</textarea>
+                            <div class="form-text">Opcional: Agrega cualquier comentario adicional.</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-footer border-0 px-4 pb-4 pt-0">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-warning px-4 text-dark">
+                        <i class="bi bi-check2-circle me-1"></i>Guardar cambios
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endfor %}
 
 <script>
     (() => {
