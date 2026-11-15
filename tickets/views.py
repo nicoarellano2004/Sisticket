@@ -1,3 +1,4 @@
+from django.db.models import Q
 from django.shortcuts import render, redirect
 from django.shortcuts import get_object_or_404
 from django.contrib.auth.decorators import login_required
@@ -8,9 +9,41 @@ from .models import ticket
 
 @login_required
 def lista_tickets(request):
-    tickets = ticket.objects.order_by('-fechacreacion')
+    tickets = ticket.objects.select_related('usuario').order_by('fechacreacion', 'idticket')
+
+    numero = request.GET.get('numero', '').strip()
+    estado = request.GET.get('estado', '').strip()
+    desde = request.GET.get('desde', '').strip()
+    hasta = request.GET.get('hasta', '').strip()
+    responsable = request.GET.get('responsable', '').strip()
+
+    if numero:
+        tickets = tickets.filter(idticket__icontains=numero)
+    if estado:
+        tickets = tickets.filter(estado__iexact=estado)
+    if desde:
+        tickets = tickets.filter(fechacreacion__date__gte=desde)
+    if hasta:
+        tickets = tickets.filter(fechacreacion__date__lte=hasta)
+    if responsable:
+        tickets = tickets.filter(
+            Q(usuario__username__icontains=responsable)
+            | Q(usuario__first_name__icontains=responsable)
+            | Q(usuario__last_name__icontains=responsable)
+        )
+
     form = TicketForm()
-    return render(request, 'lista_tickets.html', {'tickets': tickets, 'form': form})
+    return render(request, 'lista_tickets.html', {
+        'tickets': tickets,
+        'form': form,
+        'filtros': {
+            'numero': numero,
+            'estado': estado,
+            'desde': desde,
+            'hasta': hasta,
+            'responsable': responsable,
+        }
+    })
 
 def crear_ticket(request):
     if request.method == 'POST':
@@ -19,6 +52,11 @@ def crear_ticket(request):
             ticket_obj = form.save(commit=False)
             ticket_obj.usuario = request.user
             ticket_obj.save()
+            ticket_obj.registrar_historial(
+                'Creado',
+                f'Ticket "{ticket_obj.titulo}" creado.',
+                request.user,
+            )
             return redirect('listar_tickets')
         tickets = ticket.objects.order_by('-fechacreacion')
         return render(request, 'lista_tickets.html', {'tickets': tickets, 'form': form})
@@ -31,7 +69,18 @@ def editar_ticket(request, pk):
     if request.method == 'POST':
         form = TicketForm(request.POST, instance=ticket_obj)
         if form.is_valid():
-            form.save()
+            antes = ticket.objects.get(idticket=pk)
+            actualizado = form.save()
+            cambios = []
+            for campo in ['titulo', 'descripcion', 'prioridad', 'estado']:
+                if getattr(antes, campo) != getattr(actualizado, campo):
+                    cambios.append(f'{campo}: {getattr(antes, campo)} → {getattr(actualizado, campo)}')
+            if cambios:
+                actualizado.registrar_historial(
+                    'Modificado',
+                    'Se actualizaron los campos: ' + '; '.join(cambios) + '.',
+                    request.user,
+                )
             return redirect('listar_tickets')
         tickets = ticket.objects.order_by('-fechacreacion')
         return render(request, 'lista_tickets.html', {'tickets': tickets, 'form': form})
@@ -44,5 +93,5 @@ def eliminar_ticket(request, pk):
         return redirect('listar_tickets')
 
     ticket_obj = get_object_or_404(ticket, idticket=pk)
-    ticket_obj.eliminar_logico()
+    ticket_obj.eliminar_logico(request.user)
     return redirect('listar_tickets')

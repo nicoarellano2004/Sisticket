@@ -11,20 +11,43 @@
         </button>
     </div>
 
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-body">
+            <form method="get" class="row g-3 align-items-end">
+                <div class="col-md-2">
+                    <label for="numero" class="form-label small fw-semibold">ID ticket</label>
+                    <input type="text" id="numero" name="numero" class="form-control" value="{{ filtros.numero }}" placeholder="Ej: 12">
+                </div>
+                <div class="col-md-2">
+                    <label for="estado" class="form-label small fw-semibold">Estado</label>
+                    <select id="estado" name="estado" class="form-select">
+                        <option value="">Todos</option>
+                        <option value="Abierto" {% if filtros.estado == 'Abierto' %}selected{% endif %}>Abierto</option>
+                        <option value="En proceso" {% if filtros.estado == 'En proceso' %}selected{% endif %}>En proceso</option>
+                        <option value="Cerrado" {% if filtros.estado == 'Cerrado' %}selected{% endif %}>Cerrado</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label for="desde" class="form-label small fw-semibold">Desde</label>
+                    <input type="date" id="desde" name="desde" class="form-control" value="{{ filtros.desde }}">
+                </div>
+                <div class="col-md-2">
+                    <label for="hasta" class="form-label small fw-semibold">Hasta</label>
+                    <input type="date" id="hasta" name="hasta" class="form-control" value="{{ filtros.hasta }}">
+                </div>
+                <div class="col-md-3">
+                    <label for="responsable" class="form-label small fw-semibold">Responsable</label>
+                    <input type="text" id="responsable" name="responsable" class="form-control" value="{{ filtros.responsable }}" placeholder="Nombre de usuario">
+                </div>
+                <div class="col-md-1 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary flex-fill">Buscar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <div class="card shadow-sm border-0">
         <div class="card-body">
-            <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
-                <div class="input-group w-auto" style="max-width: 280px;">
-                    <span class="input-group-text"><i class="bi bi-search"></i></span>
-                    <input type="text" class="form-control" placeholder="Buscar ticket">
-                </div>
-                <div class="btn-group" role="group" aria-label="Filtros de estado">
-                    <button type="button" class="btn btn-outline-secondary active">Todos</button>
-                    <button type="button" class="btn btn-outline-secondary">Abiertos</button>
-                    <button type="button" class="btn btn-outline-secondary">Cerrados</button>
-                </div>
-            </div>
-
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0">
                     <thead class="table-light">
@@ -82,10 +105,11 @@
                                 {% endif %}
                             </td>
                             <td class="text-end">
-                                {% if ticket.estado == 'Abierto' %}
+                                {% if ticket.estado == 'Abierto' or ticket.estado == 'En proceso' %}
                                 <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#verTicketModal{{ ticket.idticket }}">
                                     Ver
                                 </button>
+                                {% if ticket.estado == 'Abierto' %}
                                 <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editarTicketModal{{ ticket.idticket }}">
                                     Editar
                                 </button>
@@ -95,6 +119,7 @@
                                         Cerrar
                                     </button>
                                 </form>
+                                {% endif %}
                                 {% else %}
                                     <span class="text-muted small"><i class="bi bi-lock-fill"></i> Sin acciones</span>
                                 {% endif %}
@@ -102,7 +127,7 @@
                         </tr>
                         {% empty %}
                         <tr>
-                            <td colspan="8" class="text-center text-muted py-4">No hay tickets registrados.</td>
+                            <td colspan="9" class="text-center text-muted py-4">No hay tickets registrados.</td>
                         </tr>
                         {% endfor %}
                     </tbody>

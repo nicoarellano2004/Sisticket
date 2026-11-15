@@ -21,6 +21,7 @@
                             <th>Ticket</th>
                             <th>Título</th>
                             <th>Descripción</th>
+                            <th>Asignados</th>
                             <th>Prioridad</th>
                             <th>Estado</th>
                             <th>Inicio</th>
@@ -43,6 +44,18 @@
                             </td>
                             <td>{{ mantencion.titulo }}</td>
                             <td>{{ mantencion.descripcion|truncatechars:70 }}</td>
+                            <td>
+                                {% if mantencion.asignaciones.all %}
+                                    {% for asignacion in mantencion.asignaciones.all|slice:':2' %}
+                                        <span class="badge bg-light text-dark border mb-1">{{ asignacion.usuario.get_full_name|default:asignacion.usuario.username }}</span>
+                                    {% endfor %}
+                                    {% if mantencion.asignaciones.count > 2 %}
+                                        <span class="badge bg-secondary">+{{ mantencion.asignaciones.count|add:"-2" }}</span>
+                                    {% endif %}
+                                {% else %}
+                                    <span class="text-muted">Sin asignar</span>
+                                {% endif %}
+                            </td>
                             <td>
                                 {% if mantencion.prioridad == 'Urgente' %}
                                     <span class="badge bg-danger">Urgente</span>
@@ -74,6 +87,9 @@
                             </td>
                             <td>{{ mantencion.observaciones|default:"-" }}</td>
                             <td class="text-end">
+                                <button type="button" class="btn btn-sm btn-outline-success" data-bs-toggle="modal" data-bs-target="#modalEvidencia" data-id="{{ mantencion.idmantencion }}">
+                                    Evidencia
+                                </button>
                                 <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#verMantencionModal{{ mantencion.idmantencion }}">
                                     Ver
                                 </button>
@@ -87,7 +103,7 @@
 
                         {% empty %}
                         <tr>
-                            <td colspan="8" class="text-center text-muted py-4">No hay mantenciones registradas.</td>
+                            <td colspan="12" class="text-center text-muted py-4">No hay mantenciones registradas.</td>
                         </tr>
 
                         {% endfor %}
@@ -129,6 +145,11 @@
                         <label for="id_prioridad" class="form-label">Prioridad</label>
                         {{ form.prioridad }}
                         <div class="invalid-feedback">Selecciona una prioridad.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="id_usuarios_asignados" class="form-label">Asignar usuarios</label>
+                        {{ form.usuarios_asignados }}
+                        <div class="form-text">Mantén presionado Ctrl o Cmd para seleccionar varios usuarios.</div>
                     </div>
                     <div class="mb-3">
                         <label for="id_fechainicio" class="form-label">Fecha de Inicio</label>
@@ -186,7 +207,7 @@
                     <label class="fw-bold text-muted small d-block">Descripción</label>
                     <p class="mb-0 text-break">{{ mantencion.descripcion }}</p>
                 </div>
-                <div class="row">
+                <div class="row g-3">
                     <div class="col-auto">
                         <label class="fw-bold text-muted small d-block">Prioridad</label>
                         {% if mantencion.prioridad == 'Urgente' %}
@@ -220,6 +241,18 @@
                     <div class="col-3 mb-1">
                         <label class="fw-bold text-muted small d-block">Creado por</label>
                         <span class="small">{{ mantencion.usuario.get_full_name|default:mantencion.usuario.username }}</span>
+                    </div>
+                    <div class="col-12">
+                        <label class="fw-bold text-muted small d-block">Usuarios asignados</label>
+                        {% if mantencion.asignaciones.all %}
+                            {% for asignacion in mantencion.asignaciones.all %}
+                                <span class="badge bg-primary-subtle text-primary-emphasis border mb-1">
+                                    {{ asignacion.usuario.get_full_name|default:asignacion.usuario.username }}
+                                </span>
+                            {% endfor %}
+                        {% else %}
+                            <span class="text-muted">Sin usuarios asignados</span>
+                        {% endif %}
                     </div>
                 </div>
             </div>
@@ -268,6 +301,12 @@
                             <div class="invalid-feedback">Selecciona una prioridad.</div>
                         </div>
 
+                        <div class="col-12">
+                            <label for="id_usuarios_asignados" class="form-label fw-semibold">Usuarios asignados</label>
+                            {{ form.usuarios_asignados }}
+                            <div class="form-text">Mantén presionado Ctrl o Cmd para seleccionar varios usuarios.</div>
+                        </div>
+
                         <div class="col-md-4">
                             <label for="fechainicio_{{ mantencion.idmantencion }}" class="form-label fw-semibold">Fecha de Inicio</label>
                             <input type="datetime-local" class="form-control" id="fechainicio_{{ mantencion.idmantencion }}" name="fechainicio" value="{% if mantencion.fechainicio %}{{ mantencion.fechainicio|date:'Y-m-d H:i' }}{% endif %}">
@@ -298,6 +337,61 @@
 </div>
 {% endfor %}
 
+<div class="modal fade" id="modalEvidencia" tabindex="-1" aria-labelledby="modalEvidenciaLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="modalEvidenciaLabel">Adjuntar Evidencias</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form action="{% url 'adjuntar_evidencia' %}" method="POST" enctype="multipart/form-data" class="needs-validation" novalidate>
+        {% csrf_token %}
+        <div class="modal-body">
+          <input type="hidden" name="idmantencion" id="modal_idmantencion">
+
+          <div id="contenedorEvidencias">
+            <div class="evidencia-item border rounded p-3 mb-3">
+              <div class="d-flex justify-content-between align-items-center mb-3">
+                <strong>Evidencia 1</strong>
+                <button type="button" class="btn btn-sm btn-outline-danger btn-quitar-evidencia">Quitar</button>
+              </div>
+
+              <div class="mb-3">
+                <label class="form-label">Tipo de Evidencia</label>
+                <input type="text" class="form-control" name="tipo" required placeholder="Ej: Factura, Foto, Guía de despacho">
+                <div class="invalid-feedback">Ingrese un tipo de evidencia válido.</div>
+              </div>
+
+              <div class="mb-3">
+                <label class="form-label">Descripción</label>
+                <textarea class="form-control" name="descripcion" rows="2" maxlength="1000" required></textarea>
+                <div class="invalid-feedback">Ingrese una descripción válida.</div>
+              </div>
+
+              <div class="mb-3">
+                <label class="form-label">Archivo</label>
+                <input class="form-control" type="file" name="rutaarchivo" required>
+                <div class="invalid-feedback">Seleccione un archivo válido.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="d-flex justify-content-end">
+            <button type="button" id="btnNuevaEvidencia" class="btn btn-outline-primary btn-sm">
+              + Nueva evidencia
+            </button>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar evidencias</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
 <script>
     (() => {
       'use strict'
@@ -312,6 +406,88 @@
         }, false)
       })
     })()
+</script>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const modalEvidencia = document.getElementById('modalEvidencia');
+        const contenedor = document.getElementById('contenedorEvidencias');
+        const btnNuevaEvidencia = document.getElementById('btnNuevaEvidencia');
+        const formularioEvidencia = document.querySelector('#modalEvidencia form');
+
+        function activarValidacion(form) {
+            form.addEventListener('submit', function (event) {
+                if (!form.checkValidity()) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                }
+                form.classList.add('was-validated');
+            }, false);
+        }
+
+        if (formularioEvidencia) {
+            activarValidacion(formularioEvidencia);
+        }
+
+        function agregarEvidencia() {
+            const items = contenedor.querySelectorAll('.evidencia-item');
+            const index = items.length + 1;
+            const div = document.createElement('div');
+            div.className = 'evidencia-item border rounded p-3 mb-3';
+            div.innerHTML = `
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <strong>Evidencia ${index}</strong>
+                    <button type="button" class="btn btn-sm btn-outline-danger btn-quitar-evidencia">Quitar</button>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Tipo de Evidencia</label>
+                    <input type="text" class="form-control" name="tipo" required placeholder="Ej: Factura, Foto, Guía de despacho">
+                    <div class="invalid-feedback">Ingrese un tipo de evidencia válido.</div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Descripción</label>
+                    <textarea class="form-control" name="descripcion" rows="2" maxlength="1000" required></textarea>
+                    <div class="invalid-feedback">Ingrese una descripción válida.</div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Archivo</label>
+                    <input class="form-control" type="file" name="rutaarchivo" required>
+                    <div class="invalid-feedback">Seleccione un archivo válido.</div>
+                </div>
+            `;
+            contenedor.appendChild(div);
+        }
+
+        if (btnNuevaEvidencia) {
+            btnNuevaEvidencia.addEventListener('click', agregarEvidencia);
+        }
+
+        contenedor.addEventListener('click', function (event) {
+            const boton = event.target.closest('.btn-quitar-evidencia');
+            if (!boton) return;
+
+            const items = contenedor.querySelectorAll('.evidencia-item');
+            if (items.length > 1) {
+                boton.closest('.evidencia-item').remove();
+                const itemsActuales = contenedor.querySelectorAll('.evidencia-item');
+                itemsActuales.forEach((item, idx) => {
+                    const titulo = item.querySelector('strong');
+                    if (titulo) titulo.textContent = `Evidencia ${idx + 1}`;
+                });
+            }
+        });
+
+        if (modalEvidencia) {
+            modalEvidencia.addEventListener('show.bs.modal', function (event) {
+                const button = event.relatedTarget;
+                const idMantencion = button.getAttribute('data-id');
+                const inputIdMantencion = modalEvidencia.querySelector('#modal_idmantencion');
+                if (inputIdMantencion) {
+                    inputIdMantencion.value = idMantencion;
+                }
+            });
+        }
+    });
 </script>
 
 {% endblock %}

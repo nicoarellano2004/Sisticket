@@ -24,7 +24,10 @@ urlpatterns = [
     path('', auth_views.LoginView.as_view(template_name='registration/login.html'), name='login'),
     path('tickets/', include('tickets.urls')),
     path('mantenciones/', include('mantenciones.urls')),
+    path('evidencias/', include('evidencias.urls')),
+    path('historiales/', include('historiales.urls')),
     path('usuarios/', include('usuarios.urls')),
+    path('reportes/', include('reportes.urls')),
     path('admin/', admin.site.urls),
     path('logout/', auth_views.LogoutView.as_view(next_page='login'), name='logout'),
 ]

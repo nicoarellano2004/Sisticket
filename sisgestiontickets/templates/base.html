@@ -25,7 +25,7 @@
                         <a class="nav-link active" href="{% url 'listar_tickets' %}">Tickets</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" href="#">Reportes</a>
+                        <a class="nav-link" href="{% url 'reporte_general' %}">Reportes</a>
                     </li>
                     {% if perms.mantenciones.view_mantencion %}
                     <li class="nav-item">
@@ -37,6 +37,9 @@
                         <a class="nav-link" href="{% url 'listar_usuarios' %}">Usuarios</a>
                     </li>
                     {% endif %}
+                    <li class="nav-item">
+                        <a class="nav-link" href="{% url 'listar_historiales' %}">Historial</a>
+                    </li>
                 </ul>
                 <ul class="navbar-nav ms-auto mb-2 mb-lg-0 d-flex align-items-center gap-3">
                     <li class="nav-item dropdown">

@@ -1,0 +1,141 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <div>
+            <h1 class="mb-1">Reportes</h1>
+            <p class="text-muted mb-0">Resumen de tickets y mantenciones · generado el {{ generado|date:"d/m/Y H:i" }}</p>
+        </div>
+        <div class="d-flex gap-2 d-print-none">
+            <button type="button" class="btn btn-outline-secondary" onclick="window.print()"><i class="bi bi-printer"></i> Imprimir / PDF</button>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0 mb-4 d-print-none">
+        <div class="card-body">
+            <form method="get" class="row g-2 align-items-end">
+                <div class="col-md-3 col-6">
+                    <label class="form-label small fw-semibold" for="r_desde">Desde</label>
+                    <input type="date" id="r_desde" name="desde" class="form-control" value="{{ filtros.desde|date:'Y-m-d' }}">
+                </div>
+                <div class="col-md-3 col-6">
+                    <label class="form-label small fw-semibold" for="r_hasta">Hasta</label>
+                    <input type="date" id="r_hasta" name="hasta" class="form-control" value="{{ filtros.hasta|date:'Y-m-d' }}">
+                </div>
+                <div class="col-md-2 col-6">
+                    <label class="form-label small fw-semibold" for="r_prioridad">Prioridad</label>
+                    <select id="r_prioridad" name="prioridad" class="form-select">
+                        <option value="">Todas</option>
+                        {% for p in prioridades %}<option value="{{ p|lower }}" {% if filtros.prioridad == p|lower %}selected{% endif %}>{{ p }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2 col-6">
+                    <label class="form-label small fw-semibold" for="r_estado">Estado</label>
+                    <select id="r_estado" name="estado" class="form-select">
+                        <option value="">Todos</option>
+                        {% for e in estados %}<option value="{{ e|lower }}" {% if filtros.estado == e|lower %}selected{% endif %}>{{ e }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary flex-fill">Aplicar</button>
+                    <a href="{% url 'reporte_general' %}" class="btn btn-outline-secondary">Limpiar</a>
+                </div>
+            </form>
+            <div class="form-text mt-2">Las fechas filtran por creación del ticket (o inicio de la mantención). El filtro de prioridad en mantenciones usa la prioridad de su ticket.</div>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+            <div class="text-muted small">Tickets totales</div><div class="fs-2 fw-bold">{{ total_tickets }}</div></div></div></div>
+        <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+            <div class="text-muted small">Abiertos</div><div class="fs-2 fw-bold text-primary">{{ total_abiertos }}</div>
+            <div class="small text-danger">{{ urgentes_abiertos }} urgente{{ urgentes_abiertos|pluralize }}</div></div></div></div>
+        <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+            <div class="text-muted small">Finalizados o cerrados</div><div class="fs-2 fw-bold text-success">{{ total_cerrados }}</div></div></div></div>
+        <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+            <div class="text-muted small">Tiempo promedio de resolución</div><div class="fs-2 fw-bold">{{ promedio_resolucion }}</div></div></div></div>
+        <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+            <div class="text-muted small">Mantenciones</div><div class="fs-2 fw-bold">{{ total_mantenciones }}</div>
+            <div class="small text-muted">{{ sin_ticket }} sin ticket</div></div></div></div>
+        <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+            <div class="text-muted small">Mantenciones sin evidencia</div><div class="fs-2 fw-bold text-warning">{{ sin_evidencia }}</div></div></div></div>
+        <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+            <div class="text-muted small">Tickets sin mantención</div><div class="fs-2 fw-bold">{{ tickets_sin_mantencion }}</div></div></div></div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-lg-4"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+            <h6 class="mb-3">Tickets por estado</h6><canvas id="grafEstado" height="200"></canvas></div></div></div>
+        <div class="col-lg-4"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+            <h6 class="mb-3">Tickets por prioridad</h6><canvas id="grafPrioridad" height="200"></canvas></div></div></div>
+        <div class="col-lg-4"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+            <h6 class="mb-3">Tickets creados por mes</h6><canvas id="grafMes" height="200"></canvas></div></div></div>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100"><div class="card-body">
+                <h6 class="mb-3">Resumen por estado</h6>
+                <table class="table table-sm align-middle mb-0">
+                    <thead class="table-light"><tr><th>Estado</th><th class="text-end">Tickets</th><th class="text-end">Mantenciones</th></tr></thead>
+                    <tbody>
+                        {% for estado, n in por_estado %}
+                        <tr><td>{{ estado }}</td><td class="text-end">{{ n }}</td>
+                            <td class="text-end">{% for e2, n2 in mant_por_estado %}{% if e2 == estado %}{{ n2 }}{% endif %}{% endfor %}</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div></div>
+        </div>
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100"><div class="card-body">
+                <h6 class="mb-1">Tickets abiertos más antiguos</h6>
+                <p class="text-muted small">Orden de atención FIFO: el que lleva más tiempo esperando va primero.</p>
+                <table class="table table-sm align-middle mb-0">
+                    <thead class="table-light"><tr><th>Ticket</th><th>Título</th><th>Prioridad</th><th class="text-end">Espera</th></tr></thead>
+                    <tbody>
+                        {% for t in mas_antiguos %}
+                        <tr><td class="fw-semibold">TK-{{ t.idticket }}</td><td>{{ t.titulo|truncatechars:35 }}</td><td>{{ t.prioridad }}</td>
+                            <td class="text-end">{{ t.fechacreacion|timesince }}</td></tr>
+                        {% empty %}
+                        <tr><td colspan="4" class="text-center text-muted py-3">No hay tickets abiertos.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div></div>
+        </div>
+    </div>
+</div>
+
+{{ datos_graficos|json_script:"datos-graficos" }}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.js"></script>
+<script>
+(() => {
+    const datos = JSON.parse(document.getElementById('datos-graficos').textContent);
+    const colores = ['#0d6efd', '#6c757d', '#198754', '#212529', '#dc3545', '#ffc107', '#0dcaf0'];
+    const opciones = { responsive: true, plugins: { legend: { position: 'bottom' } } };
+    const sinEjes = { ...opciones, plugins: { legend: { display: false } },
+                      scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } };
+
+    new Chart(document.getElementById('grafEstado'), {
+        type: 'doughnut',
+        data: { labels: datos.estado.etiquetas, datasets: [{ data: datos.estado.valores, backgroundColor: colores }] },
+        options: opciones
+    });
+    new Chart(document.getElementById('grafPrioridad'), {
+        type: 'bar',
+        data: { labels: datos.prioridad.etiquetas,
+                datasets: [{ data: datos.prioridad.valores, backgroundColor: ['#dc3545', '#ffc107', '#0dcaf0', '#198754'] }] },
+        options: sinEjes
+    });
+    new Chart(document.getElementById('grafMes'), {
+        type: 'line',
+        data: { labels: datos.mes.etiquetas,
+                datasets: [{ data: datos.mes.valores, borderColor: '#0d6efd', backgroundColor: '#0d6efd33', fill: true, tension: .3 }] },
+        options: sinEjes
+    });
+})();
+</script>
+{% endblock %}

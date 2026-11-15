@@ -18,11 +18,23 @@ class ticket(models.Model):
         managed = True
         default_permissions = ('add', 'change', 'delete', 'view')
 
-    def eliminar_logico(self):
+    def registrar_historial(self, accion, detalle, usuario=None):
+        from historiales.models import historial
+        return historial.objects.create(
+            idticket=self,
+            accion=accion,
+            detalle=detalle,
+            usuario=usuario,
+        )
+
+    def eliminar_logico(self, usuario=None):
         if self.estado != 'Cerrado':
             self.estado = 'Cerrado'
             self.fechacierre = timezone.now()
             self.save(update_fields=['estado', 'fechacierre'])
+            detalle = f'Ticket "{self.titulo}" desactivado/cerrado.'
+            if usuario:
+                self.registrar_historial('Desactivado', detalle, usuario)
         return self
 
     def __str__(self):
