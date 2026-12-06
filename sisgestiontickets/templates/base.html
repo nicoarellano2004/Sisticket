@@ -21,12 +21,16 @@
             </button>
             <div class="collapse navbar-collapse" id="mainNavbar">
                 <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                    {% if perms.tickets.view_ticket %}
                     <li class="nav-item">
                         <a class="nav-link active" href="{% url 'listar_tickets' %}">Tickets</a>
                     </li>
+                    {% endif %}
+                    {% if perms.reportes.view_reporte %}
                     <li class="nav-item">
                         <a class="nav-link" href="{% url 'reporte_general' %}">Reportes</a>
                     </li>
+                    {% endif %}
                     {% if perms.mantenciones.view_mantencion %}
                     <li class="nav-item">
                         <a class="nav-link" href="{% url 'listar_mantenciones' %}">Mantenciones</a>
@@ -42,6 +46,14 @@
                     </li>
                 </ul>
                 <ul class="navbar-nav ms-auto mb-2 mb-lg-0 d-flex align-items-center gap-3">
+                    <li class="nav-item">
+                        <button type="button" class="btn btn-link nav-link position-relative p-2" data-bs-toggle="modal" data-bs-target="#notificacionesModal" aria-label="Ver notificaciones">
+                            <i class="bi bi-bell-fill fs-5"></i>
+                            <span id="contadorNotificaciones" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-warning text-dark d-none">
+                                0
+                            </span>
+                        </button>
+                    </li>
                     <li class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle" href="#" id="userDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
                             <i class="bi bi-person-circle"></i> {{ user.username }}
@@ -80,6 +92,102 @@
         </div>
     </footer>
 
+    <!-- Modal de Notificaciones -->
+    <div class="modal fade" id="notificacionesModal" tabindex="-1" aria-labelledby="notificacionesModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="notificacionesModalLabel">
+                        <i class="bi bi-bell-fill me-2 text-danger"></i>Notificaciones
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="listaNotificaciones" class="list-group list-group-flush">
+                        <div class="text-center text-muted py-3">No hay notificaciones.</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" id="limpiarNotificaciones" class="btn btn-outline-secondary btn-sm">Limpiar notificaciones</button>
+                    <button type="button" class="btn btn-primary btn-sm" data-bs-dismiss="modal">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        (() => {
+            const clave = 'notificaciones_sisgestion_tickets';
+
+            function obtenerNotificaciones() {
+                try {
+                    return JSON.parse(localStorage.getItem(clave)) || [];
+                } catch (error) {
+                    return [];
+                }
+            }
+
+            function guardarNotificaciones(notificaciones) {
+                localStorage.setItem(clave, JSON.stringify(notificaciones));
+                renderizarNotificaciones();
+            }
+
+            function renderizarNotificaciones() {
+                const contenedor = document.getElementById('listaNotificaciones');
+                const contador = document.getElementById('contadorNotificaciones');
+                if (!contenedor || !contador) return;
+
+                const notificaciones = obtenerNotificaciones();
+                contador.textContent = notificaciones.length;
+                contador.classList.toggle('d-none', notificaciones.length === 0);
+
+                if (notificaciones.length === 0) {
+                    contenedor.innerHTML = '<div class="text-center text-muted py-3">No hay notificaciones.</div>';
+                    return;
+                }
+
+                contenedor.innerHTML = notificaciones.map(notificacion => `
+                    <div class="list-group-item px-0">
+                        <div class="d-flex align-items-start gap-3">
+                            <span class="bg-primary-subtle text-primary rounded-circle p-2">
+                                <i class="bi bi-ticket-perforated"></i>
+                            </span>
+                            <div>
+                                <div class="fw-semibold">${notificacion.titulo}</div>
+                                <div class="small text-secondary">${notificacion.descripcion}</div>
+                                <div class="small text-muted mt-1">${notificacion.fecha}</div>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            window.agregarNotificacion = function(titulo, descripcion) {
+                const notificaciones = obtenerNotificaciones();
+                notificaciones.unshift({
+                    titulo,
+                    descripcion,
+                    fecha: new Date().toLocaleString('es-CL')
+                });
+                guardarNotificaciones(notificaciones.slice(0, 20));
+            };
+
+            document.getElementById('limpiarNotificaciones')?.addEventListener('click', () => {
+                guardarNotificaciones([]);
+            });
+
+            document.addEventListener('DOMContentLoaded', renderizarNotificaciones);
+        })();
+    </script>
+
+    <script>
+        window.addEventListener('pageshow', function(event) {
+            // event.persisted es true si la página se cargó desde la caché del botón Atrás
+            if (event.persisted || (window.performance && window.performance.navigation.type === 2)) {
+                window.location.reload();
+            }
+        });
+    </script>
 </body>
 </html>

@@ -1,14 +1,55 @@
 from django import forms
-from django.contrib.auth.models import Group
 from usuarios.models import Usuario
+from django.core.exceptions import ValidationError
+
+
+ROLES_PREDEFINIDOS = (
+    ('Jefe de mantencion', 'Jefe de mantencion'),
+    ('Funcionario', 'Funcionario'),
+    ('Trabajador', 'Trabajador'),
+)
+
+
+def validar_rut(rut):
+    rut = rut.strip().lower()
+
+    if not rut or '-' not in rut:
+        raise ValidationError('Ingrese el RUT con guion, por ejemplo: 11111111-1.')
+
+    cuerpo, digito_verificador = rut.rsplit('-', 1)
+
+    if not cuerpo.isdigit() or len(cuerpo) < 7 or len(cuerpo) > 8:
+        raise ValidationError('El RUT debe contener 7 u 8 dígitos antes del guion.')
+
+    if digito_verificador not in '0123456789k':
+        raise ValidationError('El dígito verificador debe ser un número o la letra k.')
+
+    suma = 0
+    multiplicador = 2
+    for numero in reversed(cuerpo):
+        suma += int(numero) * multiplicador
+        multiplicador = 2 if multiplicador == 7 else multiplicador + 1
+
+    dv_calculado = 11 - (suma % 11)
+    if dv_calculado == 11:
+        dv_calculado = '0'
+    elif dv_calculado == 10:
+        dv_calculado = 'k'
+    else:
+        dv_calculado = str(dv_calculado)
+
+    if digito_verificador != dv_calculado:
+        raise ValidationError('El RUT ingresado no es válido. El dígito verificador no coincide.')
+
+    return f'{cuerpo}-{digito_verificador}'
 
 
 class UsuarioForm(forms.ModelForm):
-    rol = forms.ModelChoiceField(
-        queryset=Group.objects.none(),
+    rol = forms.ChoiceField(
+        choices=(('', 'Seleccione un rol'),) + ROLES_PREDEFINIDOS,
         required=True,
-        empty_label='Seleccione un rol',
         label='Rol',
+        widget=forms.Select(attrs={'class': 'form-select'}),
     )
 
     class Meta:
@@ -27,18 +68,16 @@ class UsuarioForm(forms.ModelForm):
         }
         exclude = ['last_login', 'date_joined', 'groups', 'user_permissions', 'is_superuser', 'is_staff', 'is_active']
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields['rol'].queryset = Group.objects.order_by('name')
-        self.fields['rol'].widget.attrs.update({'class': 'form-select'})
+    def clean_rut(self):
+        return validar_rut(self.cleaned_data['rut'])
 
 
 class UsuarioEditForm(forms.ModelForm):
-    rol = forms.ModelChoiceField(
-        queryset=Group.objects.none(),
+    rol = forms.ChoiceField(
+        choices=ROLES_PREDEFINIDOS,
         required=True,
-        empty_label='Seleccione un rol',
         label='Rol',
+        widget=forms.Select(attrs={'class': 'form-select'}),
     )
 
     class Meta:
@@ -58,7 +97,9 @@ class UsuarioEditForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['rol'].queryset = Group.objects.order_by('name')
-        self.fields['rol'].widget.attrs.update({'class': 'form-select'})
-        if self.instance and self.instance.pk and self.instance.groups.exists():
-            self.initial['rol'] = self.instance.groups.first()
+        if self.instance and self.instance.pk:
+            grupo = self.instance.groups.filter(
+                name__in=[nombre for nombre, etiqueta in ROLES_PREDEFINIDOS]
+            ).first()
+            if grupo:
+                self.initial['rol'] = grupo.name

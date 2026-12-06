@@ -4,14 +4,14 @@ from .models import mantencion, asignacion
 from .forms import MantencionForm, MantencionEditForm
 
 # Create your views here.
-
-@permission_required('mantenciones.view_mantencion', raise_exception=True)
 @login_required
+@permission_required('mantenciones.view_mantencion', raise_exception=True)
 def lista_mantenciones(request):
     mantenciones = mantencion.objects.order_by('-fechainicio')
     form = MantencionForm()
     return render(request, 'lista_mantenciones.html', {'mantenciones': mantenciones, 'form': form})
 
+@permission_required('mantenciones.add_mantencion', raise_exception=True)
 def crear_mantencion(request):
     if request.method == 'POST':
         form = MantencionForm(request.POST)
@@ -48,8 +48,12 @@ def crear_mantencion(request):
             return render(request, 'lista_mantenciones.html', {'mantenciones': mantenciones, 'form': form})
     return redirect('listar_mantenciones')
 
+@permission_required('mantenciones.change_mantencion', raise_exception=True)
 def editar_mantencion(request, pk):
     mantencion_obj = mantencion.objects.get(idmantencion=pk)
+
+    if mantencion_obj.estado == 'Cerrado':
+        return redirect('listar_mantenciones')
 
     if request.method == 'POST':
         form = MantencionEditForm(request.POST, instance=mantencion_obj)
@@ -57,7 +61,13 @@ def editar_mantencion(request, pk):
             antes = mantencion.objects.get(idmantencion=pk)
             actualizado = form.save()
 
-            usuarios_nuevos = form.cleaned_data.get('usuarios_asignados') or []
+            usuarios_nuevos = []
+            usuarios_post = request.POST.getlist('usuarios_asignados')
+
+            if usuarios_post:
+                from usuarios.models import Usuario
+                usuarios_nuevos = Usuario.objects.filter(pk__in=[pk for pk in usuarios_post if pk])
+
             asignaciones_actuales = list(asignacion.objects.filter(idmantencion=actualizado))
             usuarios_actuales = {a.usuario_id for a in asignaciones_actuales if a.usuario_id}
             nuevos_ids = {u.pk for u in usuarios_nuevos}
@@ -92,5 +102,22 @@ def desactivar_mantencion(request, pk):
         return redirect('listar_mantenciones')
 
     mantencion_obj = mantencion.objects.get(idmantencion=pk)
+
+    if not mantencion_obj.evidencia_set.exists():
+        from django.contrib import messages
+        messages.error(request, 'No se puede cerrar la mantención: debe adjuntar al menos una evidencia.')
+        return redirect('listar_mantenciones')
+
     mantencion_obj.desactivar(request.user)
-    return redirect('listar_mantenciones')
+
+    return redirect('documentacion_final_mantencion', pk=mantencion_obj.pk)
+
+@login_required
+def documentacion_final_mantencion(request, pk):
+    mantencion_obj = mantencion.objects.select_related(
+        'idticket', 'usuario'
+    ).prefetch_related('asignaciones__usuario', 'evidencia_set').get(idmantencion=pk)
+
+    return render(request, 'documentacion_final_mantencion.html', {
+        'mantencion': mantencion_obj,
+    })

@@ -1,13 +1,14 @@
 from django.db.models import Q
 from django.shortcuts import render, redirect
 from django.shortcuts import get_object_or_404
-from django.contrib.auth.decorators import login_required
+from django.contrib.auth.decorators import login_required, permission_required
 
 from .forms import TicketForm
 from .models import ticket
 
 
 @login_required
+@permission_required('tickets.view_ticket', raise_exception=True)
 def lista_tickets(request):
     tickets = ticket.objects.select_related('usuario').order_by('fechacreacion', 'idticket')
 
@@ -45,6 +46,7 @@ def lista_tickets(request):
         }
     })
 
+@permission_required('tickets.add_ticket', raise_exception=True)
 def crear_ticket(request):
     if request.method == 'POST':
         form = TicketForm(request.POST)

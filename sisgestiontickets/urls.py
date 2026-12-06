@@ -19,6 +19,14 @@ from django.urls import include,path
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib.auth import views as auth_views
+from django.shortcuts import render
+
+
+def acceso_restringido(request, exception=None):
+    return render(request, '403.html', status=403)
+
+
+handler403 = 'sisgestiontickets.urls.acceso_restringido'
 
 urlpatterns = [
     path('', auth_views.LoginView.as_view(template_name='registration/login.html'), name='login'),

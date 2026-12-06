@@ -42,7 +42,7 @@ INSTALLED_APPS = [
     'mantenciones',
     'evidencias',
     'historiales',
-    'usuarios',
+    'usuarios.apps.UsuariosConfig',
     'reportes',
 ]
 
@@ -52,6 +52,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'sisgestiontickets.middleware.NoCacheMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
@@ -86,7 +87,7 @@ DATABASES = {
         'PORT': 5432,
         'NAME': 'Sisticket',
         'USER': 'postgres',
-        'PASSWORD': 302004,
+        'PASSWORD': '302004',
     }
 }
 

@@ -2,13 +2,24 @@
 
 {% block content %}
 <div class="container py-5">
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+
     <div class="d-flex justify-content-between align-items-center mb-4">
         <div>
             <h1 class="mb-0">Listado de mantenciones</h1>
         </div>
+        {% if perms.mantenciones.add_mantencion %}
         <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#crearMantencionModal">
             Nueva mantención
         </button>
+        {% endif %}
     </div>
 
     <div class="card shadow-sm border-0">
@@ -93,9 +104,25 @@
                                 <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#verMantencionModal{{ mantencion.idmantencion }}">
                                     Ver
                                 </button>
+                                {% if perms.mantenciones.change_mantencion and mantencion.estado != 'Cerrado' %}
                                 <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editarMantencionModal{{ mantencion.idmantencion }}">
                                     Editar
                                 </button>
+                                {% if mantencion.estado != 'Cerrado' %}
+                                <form method="post" action="{% url 'desactivar_mantencion' mantencion.idmantencion %}" class="d-inline">
+                                    {% csrf_token %}
+                                    {% if mantencion.evidencia_set.exists %}
+                                        <button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm('¿Desea cerrar esta mantención?')">
+                                            Cerrar
+                                        </button>
+                                    {% else %}
+                                        <button type="button" class="btn btn-sm btn-outline-danger" onclick="alert('Debe adjuntar al menos una evidencia antes de cerrar esta mantención.')">
+                                            Cerrar
+                                        </button>
+                                    {% endif %}
+                                </form>
+                                {% endif %}
+                                {% endif %}
                             </td>
                         </tr>
 
@@ -147,9 +174,28 @@
                         <div class="invalid-feedback">Selecciona una prioridad.</div>
                     </div>
                     <div class="mb-3">
-                        <label for="id_usuarios_asignados" class="form-label">Asignar usuarios</label>
-                        {{ form.usuarios_asignados }}
-                        <div class="form-text">Mantén presionado Ctrl o Cmd para seleccionar varios usuarios.</div>
+                        <label class="form-label">Asignar usuarios</label>
+                        <div id="contenedorAsignaciones">
+                            <div class="asignacion-item d-flex align-items-end gap-2 mb-2">
+                                <div class="flex-grow-1">
+                                    <select name="usuarios_asignados" class="form-select asignacion-usuario" required>
+                                        <option value="">Seleccione un usuario...</option>
+                                        {% for usuario in form.usuarios_asignados.field.queryset %}
+                                            <option value="{{ usuario.pk }}">
+                                                {{ usuario.get_full_name|default:usuario.username }}
+                                            </option>
+                                        {% endfor %}
+                                    </select>
+                                    <div class="invalid-feedback">Seleccione un usuario o quite esta fila.</div>
+                                </div>
+                                <button type="button" class="btn btn-outline-danger btn-quitar-asignacion btn-quitar-primera-asignacion d-none" title="Quitar usuario">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <button type="button" id="btnAgregarAsignacion" class="btn btn-outline-primary btn-sm mt-2">
+                            <i class="bi bi-plus-lg me-1"></i>Agregar otro usuario
+                        </button>
                     </div>
                     <div class="mb-3">
                         <label for="id_fechainicio" class="form-label">Fecha de Inicio</label>
@@ -254,12 +300,44 @@
                             <span class="text-muted">Sin usuarios asignados</span>
                         {% endif %}
                     </div>
+                    <div class="col-12">
+                        <label class="fw-bold text-muted small d-block">Evidencias</label>
+                        {% if mantencion.evidencia_set.all %}
+                            <div class="list-group list-group-flush border rounded-3">
+                                {% for evidencia in mantencion.evidencia_set.all %}
+                                    <div class="list-group-item px-3 py-3">
+                                        <div class="d-flex justify-content-between align-items-start gap-3">
+                                            <div>
+                                                <div class="fw-semibold">
+                                                    <i class="bi bi-paperclip text-primary me-1"></i>{{ evidencia.tipo }}
+                                                </div>
+                                                <p class="small text-secondary mb-1 text-break">{{ evidencia.descripcion }}</p>
+                                                <small class="text-muted">
+                                                    Registrada el {{ evidencia.fecharegistro|date:"d/m/Y H:i" }}
+                                                </small>
+                                            </div>
+                                            {% if evidencia.rutaarchivo %}
+                                                <a href="{{ evidencia.rutaarchivo }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary flex-shrink-0">
+                                                    <i class="bi bi-box-arrow-up-right me-1"></i>Ver archivo
+                                                </a>
+                                            {% else %}
+                                                <span class="badge bg-secondary">Sin archivo</span>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        {% else %}
+                            <span class="text-muted">Sin evidencias adjuntas</span>
+                        {% endif %}
+                    </div>
                 </div>
             </div>
         </div>
     </div>
 </div>
 
+{% if mantencion.estado != 'Cerrado' %}
 <div class="modal fade" id="editarMantencionModal{{ mantencion.idmantencion }}" tabindex="-1" aria-labelledby="editarMantencionModalLabel{{ mantencion.idmantencion }}" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
@@ -302,9 +380,45 @@
                         </div>
 
                         <div class="col-12">
-                            <label for="id_usuarios_asignados" class="form-label fw-semibold">Usuarios asignados</label>
-                            {{ form.usuarios_asignados }}
-                            <div class="form-text">Mantén presionado Ctrl o Cmd para seleccionar varios usuarios.</div>
+                            <label class="form-label fw-semibold">Usuarios asignados</label>
+                            <div id="contenedorAsignacionesEditar{{ mantencion.idmantencion }}" class="contenedor-asignaciones-editar">
+                                {% for asignacion in mantencion.asignaciones.all %}
+                                    <div class="asignacion-item d-flex align-items-end gap-2 mb-2">
+                                        <div class="flex-grow-1">
+                                            <select name="usuarios_asignados" class="form-select asignacion-usuario-editar" required>
+                                                <option value="">Seleccione un usuario...</option>
+                                                {% for usuario in form.usuarios_asignados.field.queryset %}
+                                                    <option value="{{ usuario.pk }}" {% if asignacion.usuario_id == usuario.pk %}selected{% endif %}>
+                                                        {{ usuario.get_full_name|default:usuario.username }}
+                                                    </option>
+                                                {% endfor %}
+                                            </select>
+                                        </div>
+                                        <button type="button" class="btn btn-outline-danger btn-quitar-asignacion-editar" title="Quitar usuario">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </div>
+                                {% empty %}
+                                    <div class="asignacion-item d-flex align-items-end gap-2 mb-2">
+                                        <div class="flex-grow-1">
+                                            <select name="usuarios_asignados" class="form-select asignacion-usuario-editar">
+                                                <option value="">Seleccione un usuario...</option>
+                                                {% for usuario in form.usuarios_asignados.field.queryset %}
+                                                    <option value="{{ usuario.pk }}">
+                                                        {{ usuario.get_full_name|default:usuario.username }}
+                                                    </option>
+                                                {% endfor %}
+                                            </select>
+                                        </div>
+                                        <button type="button" class="btn btn-outline-danger btn-quitar-asignacion-editar d-none" title="Quitar usuario">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </div>
+                                {% endfor %}
+                            </div>
+                            <button type="button" class="btn btn-outline-primary btn-sm mt-2 btn-agregar-asignacion-editar" data-contenedor="contenedorAsignacionesEditar{{ mantencion.idmantencion }}">
+                                <i class="bi bi-plus-lg me-1"></i>Agregar otro usuario
+                            </button>
                         </div>
 
                         <div class="col-md-4">
@@ -335,7 +449,7 @@
         </div>
     </div>
 </div>
-{% endfor %}
+{% endif %}
 
 <div class="modal fade" id="modalEvidencia" tabindex="-1" aria-labelledby="modalEvidenciaLabel" aria-hidden="true">
   <div class="modal-dialog modal-lg">
@@ -391,6 +505,8 @@
     </div>
   </div>
 </div>
+
+{% endfor %}
 
 <script>
     (() => {
@@ -487,6 +603,138 @@
                 }
             });
         }
+    });
+</script>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const contenedor = document.getElementById('contenedorAsignaciones');
+        const botonAgregar = document.getElementById('btnAgregarAsignacion');
+
+        if (!contenedor || !botonAgregar) return;
+
+        const botonPrimeraFila = contenedor.querySelector('.btn-quitar-primera-asignacion');
+        if (botonPrimeraFila) {
+            botonPrimeraFila.classList.add('d-none');
+        }
+
+        function actualizarOpcionesAsignadas() {
+            const seleccionados = new Set();
+
+            contenedor.querySelectorAll('.asignacion-usuario').forEach(select => {
+                if (select.value) seleccionados.add(select.value);
+            });
+
+            contenedor.querySelectorAll('.asignacion-usuario').forEach(select => {
+                Array.from(select.options).forEach(option => {
+                    if (!option.value) return;
+                    option.disabled = seleccionados.has(option.value) && option.value !== select.value;
+                });
+            });
+        }
+
+        botonAgregar.addEventListener('click', function () {
+            const filaOriginal = contenedor.querySelector('.asignacion-item');
+            if (!filaOriginal) return;
+
+            const nuevaFila = filaOriginal.cloneNode(true);
+            const select = nuevaFila.querySelector('.asignacion-usuario');
+            const botonQuitar = nuevaFila.querySelector('.btn-quitar-asignacion');
+
+            if (botonQuitar) {
+                botonQuitar.classList.remove('btn-quitar-primera-asignacion');
+                botonQuitar.classList.remove('d-none');
+            }
+
+            select.value = '';
+            select.classList.remove('is-invalid');
+
+            contenedor.appendChild(nuevaFila);
+            actualizarOpcionesAsignadas();
+            select.focus();
+        });
+
+        contenedor.addEventListener('change', function (event) {
+            if (event.target.classList.contains('asignacion-usuario')) {
+                actualizarOpcionesAsignadas();
+            }
+        });
+
+        contenedor.addEventListener('click', function (event) {
+            const botonQuitar = event.target.closest('.btn-quitar-asignacion');
+            if (!botonQuitar) return;
+
+            botonQuitar.closest('.asignacion-item').remove();
+            actualizarOpcionesAsignadas();
+        });
+
+        actualizarOpcionesAsignadas();
+    });
+</script>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('.btn-agregar-asignacion-editar').forEach(function (botonAgregar) {
+            const contenedor = document.getElementById(botonAgregar.dataset.contenedor);
+            if (!contenedor) return;
+
+            function actualizarOpciones() {
+                const seleccionados = new Set();
+                contenedor.querySelectorAll('.asignacion-usuario-editar').forEach(function (select) {
+                    if (select.value) seleccionados.add(select.value);
+                });
+
+                contenedor.querySelectorAll('.asignacion-usuario-editar').forEach(function (select) {
+                    Array.from(select.options).forEach(function (option) {
+                        if (!option.value) return;
+                        option.disabled = seleccionados.has(option.value) && option.value !== select.value;
+                    });
+                });
+
+                const filas = contenedor.querySelectorAll('.asignacion-item');
+                filas.forEach(function (fila) {
+                    const botonQuitar = fila.querySelector('.btn-quitar-asignacion-editar');
+                    if (botonQuitar) {
+                        botonQuitar.classList.toggle('d-none', filas.length === 1);
+                    }
+                });
+            }
+
+            botonAgregar.addEventListener('click', function () {
+                const filaOriginal = contenedor.querySelector('.asignacion-item');
+                if (!filaOriginal) return;
+
+                const nuevaFila = filaOriginal.cloneNode(true);
+                const select = nuevaFila.querySelector('.asignacion-usuario-editar');
+                const botonQuitar = nuevaFila.querySelector('.btn-quitar-asignacion-editar');
+
+                select.value = '';
+                if (botonQuitar) botonQuitar.classList.remove('d-none');
+
+                contenedor.appendChild(nuevaFila);
+                actualizarOpciones();
+                select.focus();
+            });
+
+            contenedor.addEventListener('change', function (event) {
+                if (event.target.classList.contains('asignacion-usuario-editar')) {
+                    actualizarOpciones();
+                }
+            });
+
+            contenedor.addEventListener('click', function (event) {
+                const botonQuitar = event.target.closest('.btn-quitar-asignacion-editar');
+                if (!botonQuitar) return;
+
+                const filas = contenedor.querySelectorAll('.asignacion-item');
+                if (filas.length > 1) {
+                    botonQuitar.closest('.asignacion-item').remove();
+                    actualizarOpciones();
+                }
+            });
+
+            actualizarOpciones();
+        });
     });
 </script>
 

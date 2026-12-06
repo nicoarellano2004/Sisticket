@@ -8,9 +8,39 @@
             <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#crearUsuarioModal">
                 Crear Usuario
             </button>
-            <button type="button" class="btn btn-outline-dark" data-bs-toggle="modal" data-bs-target="#crearRolModal">
-                Crear rol
-            </button>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-body">
+            <form method="get" class="row g-3 align-items-end">
+                <div class="col-md-5">
+                    <label for="nombre" class="form-label small fw-semibold">Nombre o usuario</label>
+                    <input type="text" id="nombre" name="nombre" class="form-control" value="{{ filtros.nombre|default:'' }}" placeholder="Ej: Ana, Pérez o usuario">
+                </div>
+                <div class="col-md-3">
+                    <label for="estado" class="form-label small fw-semibold">Estado</label>
+                    <select id="estado" name="estado" class="form-select">
+                        <option value="">Todos</option>
+                        <option value="activo" {% if filtros.estado == 'activo' %}selected{% endif %}>Activo</option>
+                        <option value="inactivo" {% if filtros.estado == 'inactivo' %}selected{% endif %}>Inactivo</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label for="rol" class="form-label small fw-semibold">Rol</label>
+                    <select id="rol" name="rol" class="form-select">
+                        <option value="">Todos</option>
+                        {% for grupo in grupos %}
+                            <option value="{{ grupo.name }}" {% if filtros.rol == grupo.name %}selected{% endif %}>{{ grupo.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary flex-grow-1">
+                        <i class="bi bi-search me-1"></i>Buscar
+                    </button>
+                </div>
+            </form>
         </div>
     </div>
 
@@ -88,42 +118,6 @@
     </table>
 </div>
 
-<!-- Modal para crear rol -->
-<div class="modal fade" id="crearRolModal" tabindex="-1" aria-labelledby="crearRolModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="crearRolModalLabel">Crear rol</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <form method="post" action="{% url 'crear_rol' %}" class="needs-validation" novalidate>
-                {% csrf_token %}
-                <div class="modal-body">
-                    <div class="mb-3">
-                        <label for="nombre_rol" class="form-label">Nombre del rol</label>
-                        <input type="text" id="nombre_rol" name="nombre_rol" class="form-control" placeholder="Ej: Funcionario" required>
-                        <div class="invalid-feedback">Ingrese un nombre para el rol</div>
-                    </div>
-
-                    <div class="mb-0">
-                        <label class="form-label">Permisos de Django</label>
-                        <select name="permisos" class="form-select" multiple size="12" aria-label="Permisos del rol">
-                            {% for permiso in permisos_disponibles %}
-                                <option value="{{ permiso.id }}">{{ permiso.content_type.app_label }} | {{ permiso.codename }}</option>
-                            {% endfor %}
-                        </select>
-                        <div class="form-text">Mantén presionado Ctrl o Cmd para seleccionar varios permisos.</div>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
-                    <button type="submit" class="btn btn-primary">Guardar rol</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
 <!-- Modal para crear usuario -->
 <div class="modal fade" id="crearUsuarioModal" tabindex="-1" aria-labelledby="crearUsuarioModalLabel" aria-hidden="true">
     <div class="modal-dialog">
@@ -132,7 +126,7 @@
                 <h5 class="modal-title" id="crearUsuarioModalLabel">Crear Usuario</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <form method="post" action="{% url 'crear_usuario' %}" enctype="multipart/form-data" class="needs-validation" novalidate>
+            <form method="post" action="{% url 'listar_usuarios' %}" enctype="multipart/form-data" class="needs-validation" novalidate>
                 {% csrf_token %}
                 <div class="modal-body">
                     <div class="mb-3">
@@ -158,6 +152,9 @@
                     <div class="mb-3">
                         <label for="id_rut" class="form-label">RUT</label>
                         {{ form.rut }}
+                        {% if form.rut.errors %}
+                            <div class="text-danger small mt-1">{{ form.rut.errors|join:" " }}</div>
+                        {% endif %}
                         <div class="invalid-feedback">Ingrese un RUT válido</div>
                     </div>
                     <div class="mb-3">
@@ -255,8 +252,9 @@
                     <div class="mb-3">
                         <label for="id_rol_{{ usuario.id }}" class="form-label">Rol</label>
                         <select id="id_rol_{{ usuario.id }}" name="rol" class="form-select" required>
+                            <option value="">Seleccione un rol</option>
                             {% for group in grupos %}
-                                <option value="{{ group.id }}" {% if group in usuario.groups.all %}selected{% endif %}>{{ group.name }}</option>
+                                <option value="{{ group.name }}" {% if group in usuario.groups.all %}selected{% endif %}>{{ group.name }}</option>
                             {% endfor %}
                         </select>
                         <div class="invalid-feedback">Seleccione un rol</div>
@@ -273,6 +271,13 @@
 {% endfor %}
 
 <script>
+    {% if abrir_modal_crear %}
+    document.addEventListener('DOMContentLoaded', function () {
+        const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('crearUsuarioModal'));
+        modal.show();
+    });
+    {% endif %}
+
     (() => {
       'use strict'
       const forms = document.querySelectorAll('.needs-validation')
