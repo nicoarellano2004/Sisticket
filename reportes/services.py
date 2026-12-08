@@ -73,17 +73,6 @@ def formatear_duracion(delta):
     return f'{dias} d {horas} h' if dias else f'{horas} h'
 
 
-def calcular_promedio_resolucion(tickets_cerrados):
-    duraciones = [
-        t.fechacierre - t.fechacreacion
-        for t in tickets_cerrados.filter(fechacierre__isnull=False)
-        if t.fechacierre >= t.fechacreacion
-    ]
-    if not duraciones:
-        return None
-    return sum(duraciones, timedelta()) / len(duraciones)
-
-
 def construir_contexto_reporte(request):
     filtros, tickets, mantenciones = obtener_filtros(request.GET)
 
@@ -93,7 +82,6 @@ def construir_contexto_reporte(request):
 
     abiertos = tickets.filter(estado__iregex=r'^(abierto|en proceso)$')
     cerrados = tickets.filter(estado__iexact='cerrado')
-    promedio = calcular_promedio_resolucion(cerrados)
 
     por_mes_qs = (
         tickets.annotate(mes=TruncMonth('fechacreacion'))
@@ -142,7 +130,6 @@ def construir_contexto_reporte(request):
         'sin_ticket': mantenciones.filter(idticket__isnull=True).count(),
         'sin_evidencia': total_mantenciones - len(ids_con_evidencia),
         'tickets_sin_mantencion': tickets.filter(mantencion__isnull=True).count(),
-        'promedio_resolucion': formatear_duracion(promedio),
         'por_estado': por_estado,
         'por_prioridad': por_prioridad,
         'por_mes': por_mes,

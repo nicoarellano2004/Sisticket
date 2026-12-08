@@ -61,7 +61,6 @@
                             <th>Estado</th>
                             <th>Creado por</th>
                             <th>Creación</th>
-                            <th>Cierre</th>
                             <th class="text-end">Acciones</th>
                         </tr>
                     </thead>
@@ -87,6 +86,8 @@
                                     <span class="badge bg-success">Abierto</span>
                                 {% elif ticket.estado == 'En proceso' %}
                                     <span class="badge bg-warning">En proceso</span>
+                                {% elif ticket.estado == 'Cancelado' %}
+                                    <span class="badge bg-secondary">Cancelado</span>
                                 {% else %}
                                     <span class="badge bg-danger">Cerrado</span>
                                 {% endif %}
@@ -99,13 +100,6 @@
                                 {% endif %}
                             </td>
                             <td>{{ ticket.fechacreacion|date:"d/m/Y H:i" }}</td>
-                            <td>
-                                {% if ticket.fechacierre %}
-                                    {{ ticket.fechacierre|date:"d/m/Y H:i" }}
-                                {% else %}
-                                    <span class="text-muted">-</span>
-                                {% endif %}
-                            </td>
                             <td class="text-end">
                                 {% if ticket.estado == 'Abierto' or ticket.estado == 'En proceso' %}
                                 <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#verTicketModal{{ ticket.idticket }}">
@@ -117,8 +111,8 @@
                                 </button>
                                 <form method="post" action="{% url 'eliminar_ticket' ticket.idticket %}" class="d-inline">
                                     {% csrf_token %}
-                                    <button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm('¿Deseas cerrar este ticket?')">
-                                        Cerrar
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm('¿Deseas cancelar este ticket?')">
+                                        Cancelar
                                     </button>
                                 </form>
                                 {% endif %}
@@ -142,7 +136,7 @@
 <div class="modal fade" id="crearTicketModal" tabindex="-1" aria-labelledby="crearTicketModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
-            <form id="formCrearTicket" method="post" action="{% url 'crear_ticket' %}" class="needs-validation" novalidate>
+            <form id="formCrearTicket" method="post" action="{% url 'crear_ticket' %}" enctype="multipart/form-data" class="needs-validation" novalidate>
                 {% csrf_token %}
                 <div class="modal-header bg-primary-subtle border-0 px-4 py-3">
                     <div class="d-flex align-items-center gap-3">
@@ -179,11 +173,10 @@
                             <div class="invalid-feedback">Selecciona una prioridad.</div>
                         </div>
 
-                        <div class="col-md-4">
-                            <label for="id_fechacierre" class="form-label fw-semibold">Fecha de cierre</label>
-                            {{ form.fechacierre }}
-                            <div class="invalid-feedback">Ingresa una fecha de cierre válida.</div>
-                            <div class="form-text">Fecha estimada de resolución.</div>
+                        <div class="col-12">
+                            <label for="id_imagenes" class="form-label fw-semibold">Adjuntar imágenes</label>
+                            {{ form.imagenes }}
+                            <div class="form-text">Puedes subir varias imágenes para ilustrar el problema (opcional).</div>
                         </div>
                     </div>
                 </div>
@@ -240,6 +233,8 @@
                         <span class="badge bg-success">{{ ticket.estado }}</span>
                         {% elif ticket.estado == 'En proceso' %}
                         <span class="badge bg-warning">{{ ticket.estado }}</span>
+                        {% elif ticket.estado == 'Cancelado' %}
+                        <span class="badge bg-secondary">{{ ticket.estado }}</span>
                         {% else %}
                         <span class="badge bg-danger">{{ ticket.estado }}</span>
                         {% endif %}
@@ -252,9 +247,23 @@
                         <label class="fw-bold text-muted small d-block">Fecha de Creacion</label>
                         <span class="small">{{ ticket.fechacreacion|date:"d/m/Y H:i" }}</span>
                     </div>
-                    <div class="col-3">
-                        <label class="fw-bold text-muted small d-block">Fecha de Cierre</label>
-                        <span class="small">{{ ticket.fechacierre|date:"d/m/Y H:i" }}</span>
+                    <div class="col-12">
+                        <label class="fw-bold text-muted small d-block">Imagen</label>
+                        <div class="row g-2">
+                            {% for imagen in ticket.ticketimagenes_set.all %}
+                                {% if imagen.rutaarchivo %}
+                                <div class="col-auto">
+                                    <a href="{{ imagen.rutaarchivo.url }}" target="_blank">
+                                        <img src="{{ imagen.rutaarchivo.url }}" alt="Imagen del ticket" class="img-fluid rounded border" style="max-height: 100px;">
+                                    </a>
+                                </div>
+                                {% endif %}
+                            {% empty %}
+                                <div class="col-12">
+                                    <span class="text-muted small">No hay imágenes adjuntas.</span>
+                                </div>
+                            {% endfor %}
+                        </div>
                     </div>
                 </div>
             </div>
@@ -265,7 +274,7 @@
 <div class="modal fade" id="editarTicketModal{{ ticket.idticket }}" tabindex="-1" aria-labelledby="editarTicketModalLabel{{ ticket.idticket }}" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
-            <form method="post" action="{% url 'editar_ticket' ticket.idticket %}" class="needs-validation" novalidate>
+            <form method="post" action="{% url 'editar_ticket' ticket.idticket %}" enctype="multipart/form-data" class="needs-validation" novalidate>
                 {% csrf_token %}
                 <div class="modal-header bg-warning-subtle border-0 px-4 py-3">
                     <div class="d-flex align-items-center gap-3">
@@ -306,10 +315,22 @@
                             <div class="invalid-feedback">Selecciona una prioridad.</div>
                         </div>
 
-                        <div class="col-md-4">
-                            <label for="fechacierre_{{ ticket.idticket }}" class="form-label fw-semibold">Fecha de cierre</label>
-                            <input type="datetime-local" class="form-control" id="fechacierre_{{ ticket.idticket }}" name="fechacierre" value="{% if ticket.fechacierre %}{{ ticket.fechacierre|date:'Y-m-d H:i' }}{% endif %}">
-                            <div class="form-text">Opcional</div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Imágenes actuales</label>
+                            <div class="d-flex flex-wrap gap-2 mb-2">
+                                {% for imagen in ticket.ticketimagenes_set.all %}
+                                    {% if imagen.rutaarchivo %}
+                                        <a href="{{ imagen.rutaarchivo.url }}" target="_blank" rel="noopener">
+                                            <img src="{{ imagen.rutaarchivo.url }}" alt="Imagen del ticket" class="img-thumbnail" style="width: 90px; height: 90px; object-fit: cover;">
+                                        </a>
+                                    {% endif %}
+                                {% empty %}
+                                    <span class="text-muted small">No hay imágenes adjuntas.</span>
+                                {% endfor %}
+                            </div>
+                            <label for="imagenes_{{ ticket.idticket }}" class="form-label fw-semibold">Cambiar imágenes</label>
+                            <input type="file" id="imagenes_{{ ticket.idticket }}" name="imagenes" class="form-control" accept="image/*" multiple>
+                            <div class="form-text">Si selecciona archivos, reemplazarán las imágenes actuales.</div>
                         </div>
                     </div>
                 </div>
